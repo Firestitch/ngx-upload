@@ -55,7 +55,7 @@
 
   .counts {
     span + span:before {
-      content: ', ';
+      content: ' \00B7  ';
     }
   }
 }

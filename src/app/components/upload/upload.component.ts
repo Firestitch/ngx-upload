@@ -14,6 +14,8 @@ import { MatIcon } from '@angular/material/icon';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { NgClass } from '@angular/common';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
+import { MatTooltip } from '@angular/material/tooltip';
+import { FsCommonModule } from '@firestitch/common';
 import { FsDateModule } from '@firestitch/date';
 
 @Component({
@@ -31,6 +33,8 @@ import { FsDateModule } from '@firestitch/date';
         NgClass,
         MatProgressSpinner,
         FsDateModule,
+        FsCommonModule,
+        MatTooltip,
     ],
 })
 export class FsUploadComponent implements OnDestroy, OnInit {
@@ -49,10 +53,9 @@ export class FsUploadComponent implements OnDestroy, OnInit {
   public remainingSeconds: number;
   public closingPercent = 0;
   public closingSeconds = null;
-  public uploadTotalBytes = 0;
-  public uploadLoadedBytes = 0;
+  public remainingBytes = 0;
+  public bytesPerSecond = 0;
   public UploadFileStatus = UploadFileStatus;
-  public bytesPerSecond: number[] = [];
 
   private _destroy$ = new Subject<void>();
  
@@ -112,11 +115,6 @@ export class FsUploadComponent implements OnDestroy, OnInit {
       ...files,
     ];
 
-    this.uploadTotalBytes += files
-      .reduce((total: number, file) => {
-        return total + file.file.size;
-      }, 0);
-
     this._clearClosing();
     files.forEach((file: UploadFile) => {
       this._processFile(file);
@@ -124,14 +122,18 @@ export class FsUploadComponent implements OnDestroy, OnInit {
   }
 
   private _calcRemaning() {
-    const bytesPerSecond = this.bytesPerSecond.reduce((total, value) => {
-      return total + value;
-    }, 0);
+    const files = this.files
+      .filter((file) => file.status === UploadFileStatus.Uploading || file.status === UploadFileStatus.Queued);
 
-    const avgBytesPerSecond = bytesPerSecond / this.bytesPerSecond.length;
-    const bytes = this.uploadTotalBytes - this.uploadLoadedBytes;
+    this.remainingBytes = files
+      .reduce((total, file) => total + Math.max(file.file.size - file.loaded, 0), 0);
 
-    this.remainingSeconds = Math.floor(bytes / avgBytesPerSecond);
+    this.bytesPerSecond = files
+      .filter((file) => file.status === UploadFileStatus.Uploading)
+      .reduce((total, file) => total + file.bytesPerSecond, 0);
+
+    this.remainingSeconds = this.bytesPerSecond ?
+      Math.floor(this.remainingBytes / this.bytesPerSecond) : 0;
   }
 
   private _processFile(file: UploadFile) {
@@ -152,17 +154,12 @@ export class FsUploadComponent implements OnDestroy, OnInit {
     let failed = 0;
     let cancelled = 0;
     let queued = 0;
-    let uploadLoadedBytes = 0;
     this.closingSeconds = null;
 
     this.files
       .forEach((file: UploadFile) => {
-        uploadLoadedBytes += file.loaded;
         switch (file.status) {
           case UploadFileStatus.Uploading:
-            if (file.bytesPerSecond) {
-              this.bytesPerSecond.unshift(file.bytesPerSecond);
-            }
             uploading++;
             break;
           case UploadFileStatus.Processing:
@@ -189,8 +186,6 @@ export class FsUploadComponent implements OnDestroy, OnInit {
     this.failed = failed;
     this.cancelled = cancelled;
     this.queued = queued;
-    this.uploadLoadedBytes = uploadLoadedBytes;
-    this.bytesPerSecond = this.bytesPerSecond.splice(0, 50);
 
     if (!this.running) {
       this._startClosing();

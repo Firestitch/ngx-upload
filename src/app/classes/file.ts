@@ -76,8 +76,10 @@ export class UploadFile {
   }
 
   public update(event: HttpProgressEvent) {
-    this.loaded = event.loaded;
-    this.percent = (event.loaded / this.file.size) * 100;
+    // The event counts the whole request, which can carry several files
+    const ratio = event.total ? event.loaded / event.total : 0;
+    this.loaded = this.file.size * ratio;
+    this.percent = ratio * 100;
   }
 
   public isCompleted() {

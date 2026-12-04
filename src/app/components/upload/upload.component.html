@@ -4,7 +4,10 @@
       <h2>
         Upload Status
       </h2>
-      <div class="status">
+      <div
+        class="status"
+        [matTooltip]="(bytesPerSecond | fsFormatBytes: 1 : undefined) + '/s'"
+        [matTooltipDisabled]="!uploading || !bytesPerSecond">
         <span class="counts">
           @if (uploading || processing || queued) {
             @if (uploading + queued) {
@@ -35,11 +38,14 @@
             }
           }
         </span>
-        @if (remainingSeconds) {
-          <span
-            class="remaining"
-            >
-            , {{ remainingSeconds | fsDateDuration: { minutes: true, seconds: true} }} remaining
+        @if (uploading && remainingSeconds) {
+          <span class="remaining">
+            &middot; {{ remainingSeconds | fsDateDuration: { minutes: true, seconds: true} }}
+          </span>
+        }
+        @if (uploading && remainingBytes) {
+          <span class="remaining">
+            &middot; {{ remainingBytes | fsFormatBytes: 1 : undefined }} left
           </span>
         }
       </div>
